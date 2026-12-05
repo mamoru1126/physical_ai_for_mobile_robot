@@ -38,7 +38,7 @@ from std_msgs.msg import Bool, String
 from std_srvs.srv import Trigger
 
 from .core.config import TaskConfig, load_config
-from .core.geometry import CameraModel, Pose2D, PoseHistory
+from .core.geometry import CameraModel, Pose2D, PoseHistory, VelocityIntegrator
 from .core.robot_io import Frame, RobotIO, StampFixer, encode_jpeg
 from .core.runtime import TaskRuntime
 from .core.webui import WebUI
@@ -97,6 +97,7 @@ class RosRobotIO(RobotIO):
         self._frame: Optional[Frame] = None
         self._info_camera: Optional[CameraModel] = None
         self._history = PoseHistory(horizon_s=15.0)
+        self._integrator = VelocityIntegrator()
         self._warned_encoding = False
         self._warned_clock: Dict[str, bool] = {}
         self._stamp_fixers = {what: StampFixer(cfg.stamp_source, cfg.stamp_tolerance_s)
@@ -157,10 +158,15 @@ class RosRobotIO(RobotIO):
             self._info_camera = model
 
     def _on_odom(self, msg: Odometry) -> None:
+        stamp = self._stamp(msg.header.stamp, "オドメトリ")
+        if self._cfg.odom_source == "velocity":
+            # 位置と向きは信用せず、車体座標の速度（twist）を積分して出す
+            v, w = msg.twist.twist.linear, msg.twist.twist.angular
+            self._history.add(self._integrator.update(stamp, float(v.x), float(v.y), float(w.z)))
+            return
         p = msg.pose.pose.position
         q = msg.pose.pose.orientation
         yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
-        stamp = self._stamp(msg.header.stamp, "オドメトリ")
         self._history.add(Pose2D(stamp, float(p.x), float(p.y), yaw))
 
     # -- RobotIO ------------------------------------------------------------

@@ -81,7 +81,7 @@ fi
 
 mkdir -p "${HOME}/.cache/huggingface"
 args=(run -d --name "${NAME}" --runtime=nvidia --network=host --ipc=host
-  -v "${HOME}/.cache/huggingface:/root/.cache/huggingface")
+  -v "${HOME}/.cache/huggingface:/root/.cache/huggingface" -v "${HOME}/.cache/vllm:/root/.cache/vllm")
 [ -n "${VLM_RESTART:-}" ] && args+=(--restart "${VLM_RESTART}")
 [ -n "${GPUS}" ] && args+=(--gpus "${GPUS}")
 [ -n "${HF_TOKEN:-}" ] && args+=(-e "HF_TOKEN=${HF_TOKEN}")

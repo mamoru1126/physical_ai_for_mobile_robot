@@ -189,6 +189,7 @@ BENCH_TASK=path bash jetson/bench/bench_e2e.sh
 | `safety.publish_when_idle` | true（実機とベンチの設定では false） | 走らせていない間も 0 を出し続けるか |
 | `perception.path_system` | （英語のプロンプト） | 道の指差しのシステムプロンプト |
 | `stamp_source` | auto | 画像とオドメトリの時刻。auto なら時計のずれを直す |
+| `odom_source` | velocity | ロボットの位置と向きの取り方。velocity はオドメトリの速度（twist の vx、vy、wz）を積分する（最初の受信が原点。旋回も取り込む）。pose はオドメトリの位置と向き（pose）をそのまま使う |
 
 実機の設定は Orin の `/etc/elevator-task/task.yaml`（雛形は [jetson/robot/task_robot.yaml](../../jetson/robot/task_robot.yaml)。設定の場所の一覧は [jetson/robot/README.md](../../jetson/robot/README.md#設定の一覧)）、道のベンチの設定は `ros2_ws/src/elevator_sim/config/task_bench_path.yaml` です。
 

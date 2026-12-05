@@ -138,6 +138,39 @@ def polygon_edge_distance(poly: Sequence[Sequence[float]], x: float, y: float) -
     return best
 
 
+class VelocityIntegrator:
+    """オドメトリの速度（車体座標の前後 vx・左右 vy と、旋回 wz）を積分して、位置と向きを出す（デッドレコニング）.
+
+    最初に受け取った時点を原点（0, 0, 向き 0）とする. 区間ごとに、前回と今回の速度の平均を使い、
+    進行方向は区間の中ほどの向きで回して取り込むので、旋回しながらでも距離がずれにくい.
+    時刻が戻った（リセット）ときと、max_dt_s より空いたときは、その区間を積分しない.
+    """
+
+    def __init__(self, max_dt_s: float = 1.0):
+        self._max_dt = max_dt_s
+        self._lock = threading.Lock()
+        self._stamp: Optional[float] = None
+        self._vel = (0.0, 0.0, 0.0)
+        self._x = self._y = self._yaw = 0.0
+
+    def update(self, stamp: float, vx: float, vy: float, wz: float) -> Pose2D:
+        with self._lock:
+            if self._stamp is not None:
+                dt = stamp - self._stamp
+                if 0.0 < dt <= self._max_dt:
+                    ax = 0.5 * (self._vel[0] + vx)
+                    ay = 0.5 * (self._vel[1] + vy)
+                    aw = 0.5 * (self._vel[2] + wz)
+                    mid = self._yaw + 0.5 * aw * dt
+                    c, s = math.cos(mid), math.sin(mid)
+                    self._x += (ax * c - ay * s) * dt
+                    self._y += (ax * s + ay * c) * dt
+                    self._yaw = wrap_angle(self._yaw + aw * dt)
+            self._stamp = stamp
+            self._vel = (vx, vy, wz)
+            return Pose2D(stamp, self._x, self._y, self._yaw)
+
+
 class PoseHistory:
     """オドメトリの短い履歴. 画像の撮影時刻でのロボットの位置を引くために使う."""
 

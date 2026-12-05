@@ -6,8 +6,8 @@ import os
 import pytest
 
 from elevator_task.core import config as config_mod
-from elevator_task.core.geometry import (CameraModel, Pose2D, PoseHistory, ground_to_pixel, odom_to_robot,
-                                         pixel_to_ground, robot_to_odom, wrap_angle)
+from elevator_task.core.geometry import (CameraModel, Pose2D, PoseHistory, VelocityIntegrator, ground_to_pixel,
+                                         odom_to_robot, pixel_to_ground, robot_to_odom, wrap_angle)
 from elevator_task.core.plan import PlanError, parse_plan
 from elevator_task.core.planner import split_instructions
 from elevator_task.core.safety import (STATE_CAMERA_LOST, STATE_IDLE, STATE_ODOM_LOST, STATE_OK, STATE_STOPPED,
@@ -59,6 +59,35 @@ def test_odom_transforms_and_history():
     assert hist.at(-1.0).x == 0.0 and hist.at(9.0).x == 1.0
     hist.add(Pose2D(0.2, 5.0, 0.0, 0.0))                     # 時刻の巻き戻り → 履歴を捨てる
     assert hist.at(0.0).x == 5.0
+
+
+def test_velocity_integrator_straight_and_turning():
+    integ = VelocityIntegrator()
+    pose = integ.update(0.0, 0.5, 0.0, 0.0)
+    assert (pose.x, pose.y, pose.yaw) == (0.0, 0.0, 0.0)          # 最初の受信が原点
+    for i in range(1, 21):                                          # 0.5 m/s で 2 秒（10 Hz）: 1 m 進む
+        pose = integ.update(i * 0.1, 0.5, 0.0, 0.0)
+    assert pose.x == pytest.approx(1.0) and pose.y == pytest.approx(0.0)
+    # 半径 1 m の円（0.5 m/s、0.5 rad/s）で、1/4 周（pi 秒）: (1, 1) で左向き
+    integ = VelocityIntegrator()
+    steps = 3141
+    for i in range(steps + 1):
+        pose = integ.update(i * 0.001, 0.5, 0.0, 0.5)
+    assert pose.yaw == pytest.approx(math.pi / 2, abs=1e-2)
+    assert (pose.x, pose.y) == pytest.approx((1.0, 1.0), abs=1e-2)
+    # 横滑り vy（車体の左）も、向きに合わせて回して足す
+    integ = VelocityIntegrator()
+    integ.update(0.0, 0.0, 0.2, 0.0)
+    assert integ.update(1.0, 0.0, 0.2, 0.0).y == pytest.approx(0.2)
+
+
+def test_velocity_integrator_skips_gaps_and_clock_resets():
+    integ = VelocityIntegrator(max_dt_s=1.0)
+    integ.update(0.0, 1.0, 0.0, 0.0)
+    assert integ.update(5.0, 1.0, 0.0, 0.0).x == 0.0              # 途切れた区間は積分しない
+    assert integ.update(5.5, 1.0, 0.0, 0.0).x == pytest.approx(0.5)
+    assert integ.update(1.0, 1.0, 0.0, 0.0).x == pytest.approx(0.5)   # 時刻が戻っても、位置は保つ
+    assert integ.update(1.5, 1.0, 0.0, 0.0).x == pytest.approx(1.0)
 
 
 # -- 計画 -------------------------------------------------------------------

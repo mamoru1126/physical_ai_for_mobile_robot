@@ -90,6 +90,9 @@ class TaskConfig:
     # （ROS 1 のロボットの PC と時計が合っていないとき. 合っていないと、撮影した時点の位置を引けない）
     stamp_source: str = "auto"
     stamp_tolerance_s: float = 0.5
+    # ロボットの位置と向きの取り方. velocity: オドメトリの速度（twist の vx、vy、wz）を積分する /
+    # pose: オドメトリの位置と向き（pose）をそのまま使う. 向きが信用できないオドメトリは velocity にする
+    odom_source: str = "velocity"
 
 
 def _coerce(value: Any, current: Any, where: str) -> Any:
@@ -169,4 +172,6 @@ def load_config(path: Optional[str] = None, overrides: Optional[Dict[str, Any]] 
         cfg = dataclasses.replace(cfg, vlm=dataclasses.replace(cfg.vlm, **vlm_changes))
     if cfg.stamp_source not in ("auto", "header", "receive"):
         raise ConfigError(f"stamp_source: auto / header / receive のどれかです（{cfg.stamp_source!r}）")
+    if cfg.odom_source not in ("velocity", "pose"):
+        raise ConfigError(f"odom_source: velocity / pose のどちらかです（{cfg.odom_source!r}）")
     return cfg

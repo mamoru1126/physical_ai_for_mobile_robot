@@ -60,6 +60,14 @@ fi
 
 # ---- 2. VLM のサーバ --------------------------------------------------------------------
 vlm_ready() { curl -sf --noproxy '*' --max-time 3 "http://127.0.0.1:${VLM_PORT}/v1/models" > /dev/null 2>&1; }
+# ネットがないのに、ネットあり用に起動した VLM（Hugging Face に問い合わせて落ち、起動し直し続ける）が残っていると、待っても終わらない.
+# その場合は消して、下でネットなし用に起動し直す
+if [ "${online}" = "0" ] && ! vlm_ready \
+  && "${DOCKER[@]}" ps -a --format '{{.Names}}' | grep -qx elevator-vlm \
+  && ! "${DOCKER[@]}" inspect --format '{{range .Config.Env}}{{println .}}{{end}}' elevator-vlm | grep -qx 'HF_HUB_OFFLINE=1'; then
+  warn "ネットにつながらないのに、VLM のサーバがネットありで起動されています. ネットなしで起動し直します"
+  "${DOCKER[@]}" rm -f elevator-vlm > /dev/null
+fi
 if ! vlm_ready; then
   if "${DOCKER[@]}" ps --format '{{.Names}}' | grep -qx elevator-vlm; then
     say "VLM のサーバが起動の途中です. 答えられるようになるまで待ちます"

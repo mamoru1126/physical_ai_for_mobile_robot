@@ -16,6 +16,8 @@
   POST /api/stop         停止
   POST /api/reset        停止を解除
   POST /api/trigger      {"name": "..."}                  設定で追加したボタン
+
+答えと状態の中身、断られるときの理由は elevator_vlm/docs/api.md にまとめてある.
 """
 from __future__ import annotations
 
